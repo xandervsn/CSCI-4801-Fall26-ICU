@@ -23,22 +23,13 @@
 hs_err_pid*
 replay_pid*
 
-# Maven build output
 target/
-
-# Local database and files created by running the app
 *.db
 icu_data/
 ocs_exports/
-
-# Sample roster and capture images created by SetupSampleData
 sample_usb/
 sample_captures/
-
-# macOS
 .DS_Store
-
-# IDE
 .idea/
 *.iml
 .vscode/
