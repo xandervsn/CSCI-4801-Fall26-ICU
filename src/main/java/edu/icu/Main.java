@@ -101,16 +101,18 @@ public class Main {
 
         System.out.println("Stored Reference Image: " +
                 (selectedStudent.getRefImagePath().isEmpty() ? "[NONE]" : selectedStudent.getRefImagePath()));
-        System.out.print("Enter path to live capture image file (or press Enter to skip image): ");
-        String liveImagePath = scanner.nextLine().trim();
-
-        if (!liveImagePath.isEmpty() && !Files.exists(Paths.get(liveImagePath))) {
+        String liveImagePath;
+        while (true) {
+            System.out.print("Enter path to live capture image file (or press Enter to skip image): ");
+            liveImagePath = scanner.nextLine().trim();
+            if (liveImagePath.isEmpty() || Files.exists(Paths.get(liveImagePath))) {
+                break;
+            }
             System.out.print("Image file not found. Would you like to retry entering the path? (y/n): ");
             String retry = scanner.nextLine().trim().toLowerCase();
-            if (retry.equals("y")) {
-                System.out.println("Retry unavailable in current session. Exiting intake...");
+            if (!retry.equals("y")) {
+                return;
             }
-            return;
         }
 
         double score = matchService.computeSimilarityScore(selectedStudent.getRefImagePath(), liveImagePath);
@@ -128,6 +130,10 @@ public class Main {
             if (overrideChoice.equals("y")) {
                 System.out.print("Enter mandatory override justification reason: ");
                 String reason = scanner.nextLine().trim();
+                if (reason.isEmpty()) {
+                    System.out.println("Override justification is required. Intake cancelled; no override was stored.");
+                    return;
+                }
                 int logId = db.logSubmission(selectedStudent.getStudentId(), "ACCEPTED_WITH_OVERRIDE", score, reason, liveImagePath);
                 System.out.println("OVERRIDE LOGGED -> Submission ACCEPTED_WITH_OVERRIDE (Log #" + logId + ").");
             } else {
