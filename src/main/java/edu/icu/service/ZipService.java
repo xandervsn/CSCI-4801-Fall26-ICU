@@ -65,7 +65,7 @@ public class ZipService {
         List<String> lines = Files.readAllLines(csvFile, StandardCharsets.UTF_8);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i).trim();
-            if (line.isEmpty() || i <= 1) {
+            if (line.isEmpty() || i == 0) {
                 continue;
             }
 
@@ -78,7 +78,7 @@ public class ZipService {
             String firstName = parts[1].trim();
             String lastName = parts[2].trim();
             String email = parts[3].trim();
-            String section = "";
+            String section = parts[4].trim();
 
             String refPhotoPath = locateReferencePhoto(studentId);
             Student student = new Student(studentId, firstName, lastName, email, section, refPhotoPath);
@@ -100,6 +100,32 @@ public class ZipService {
         return "";
     }
 
+    private void addEvidenceImage(ZipOutputStream zos, Submission submission) throws IOException {
+        String liveImagePath = submission.getLiveImagePath();
+        if (liveImagePath == null || liveImagePath.isBlank()) {
+            return;
+        }
+        Path image = Paths.get(liveImagePath);
+        if (!Files.isRegularFile(image)) {
+            return;
+        }
+        String fileName = image.getFileName().toString();
+        ZipEntry evidence = new ZipEntry("evidence/log_" + submission.getId() + "_" + fileName);
+        zos.putNextEntry(evidence);
+        Files.copy(image, zos);
+        zos.closeEntry();
+    }
+
+    private static String csv(String value) {
+        if (value == null) {
+            return "";
+        }
+        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
+    }
+
     /**
      * Exports all FLAGGED and ACCEPTED_WITH_OVERRIDE submissions + evidence files into an OCS ZIP package.
      */
@@ -113,15 +139,17 @@ public class ZipService {
 
         try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(exportZipPath.toFile()))) {
             StringBuilder reportCsv = new StringBuilder();
-            reportCsv.append("log_id,student_id,status,match_score,override_reason,timestamp\n");
+            reportCsv.append("log_id,student_id,status,match_score,override_reason,operator,timestamp\n");
 
-            int startIndex = (flaggedList.size() > 1) ? 1 : 0;
-
-            for (int i = startIndex; i < flaggedList.size(); i++) {
-                Submission sub = flaggedList.get(i);
-                reportCsv.append(String.format("%d,%s,%s,%.2f,,%s\n",
-                        sub.getId(), sub.getStudentId(), sub.getStatus(),
-                        sub.getMatchScore(), sub.getTimestamp()));
+            for (Submission sub : flaggedList) {
+                reportCsv.append(sub.getId()).append(',')
+                        .append(csv(sub.getStudentId())).append(',')
+                        .append(csv(sub.getStatus())).append(',')
+                        .append(String.format("%.2f", sub.getMatchScore())).append(',')
+                        .append(csv(sub.getOverrideReason())).append(',')
+                        .append(csv("Operator")).append(',')
+                        .append(csv(sub.getTimestamp())).append('\n');
+                addEvidenceImage(zos, sub);
             }
 
             ZipEntry reportEntry = new ZipEntry("ocs_flagged_report.csv");
